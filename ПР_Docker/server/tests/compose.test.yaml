@@ -1,0 +1,82 @@
+# Система для тестов работающей системы Т3.Б1.3 (тесты поднимают ее сами, проект zhurnal_test).
+# Ученику этот файл менять не нужно: свой compose.yaml всей системы он напишет на Т3.Б1.5.
+# Пути считаются от папки этого файла, поэтому контекст сборки – папка server (..).
+# Наружу пробрасываются случайные свободные порты (127.0.0.1::8000), чтобы не мешать системе ученика.
+
+# Адрес PyPI для сборки: если перед pytest заданы переменные PIP_INDEX_URL, PIP_TRUSTED_HOST (школьное зеркало),
+# они передаются в Dockerfile как --build-arg; иначе берется PyPI.
+x-pip-args: &pip
+  PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+  PIP_EXTRA_INDEX_URL: ${PIP_EXTRA_INDEX_URL:-}
+  PIP_TRUSTED_HOST: ${PIP_TRUSTED_HOST:-}
+
+x-service: &service
+  environment: &env
+    DATABASE_URL: postgresql://zhurnal:zhurnal_test_pw@db:5432/zhurnal
+    TRIPS_URL: http://trips:8000
+    VISION_URL: http://vision:8000         # заглушка vision ниже: имя есть, порт закрыт
+    REPORTS_URL: http://reports:8000
+    REQUEST_TIMEOUT: "5"
+    LOG_LEVEL: INFO
+  ports:
+    - "127.0.0.1::8000"
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+    interval: 2s
+    timeout: 3s
+    retries: 30
+
+services:
+  db:
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: zhurnal
+      POSTGRES_PASSWORD: zhurnal_test_pw
+      POSTGRES_DB: zhurnal
+    tmpfs:
+      - /var/lib/postgresql              # данные в памяти: после теста ничего не остается
+    volumes:
+      - ../docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zhurnal -d zhurnal"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Сервис распознавания в контейнер переедет на Т3.Б1.4. Пока вместо него заглушка: имя vision в сети есть,
+  # а порт 8000 закрыт, поэтому соседи сразу получают отказ, как от остановленного сервиса (без заглушки поиск
+  # несуществующего имени в DNS может идти несколько секунд, дольше тайм-аутов).
+  vision:
+    image: python:3.12.16-slim
+    command: ["sleep", "infinity"]
+    init: true
+
+  trips:
+    <<: *service
+    build:
+      context: ..
+      dockerfile: trips/Dockerfile
+      args: *pip
+    depends_on:
+      db:
+        condition: service_healthy
+
+  reports:
+    <<: *service
+    build:
+      context: ..
+      dockerfile: reports/Dockerfile
+      args: *pip
+    depends_on:
+      db:
+        condition: service_healthy
+
+  gateway:
+    <<: *service
+    environment:
+      <<: *env
+      DATABASE_URL: ""                    # шлюзу база не нужна
+    build:
+      context: ..
+      dockerfile: gateway/Dockerfile
+      args: *pip

@@ -1,0 +1,12 @@
+# «Бортовой журнал»: шлюз и сервисы trips, vision, reports. Python 3.12.
+# PyTorch ставится в версии только для процессора (около 200 МБ вместо нескольких гигабайт):
+#   pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+# В аудитории без интернета вместо обоих адресов указывается школьное зеркало PyPI.
+# fastapi[standard] ставит Uvicorn (сервер для каждого сервиса) и httpx (клиент для вызовов между сервисами).
+fastapi[standard]==0.165.0
+psycopg[binary]==3.3.9
+pydantic-settings==2.16.3
+numpy==2.5.5
+pillow==13.0.0
+torch==2.15.0
+pytest>=8.0

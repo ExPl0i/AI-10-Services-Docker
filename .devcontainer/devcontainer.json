@@ -1,0 +1,29 @@
+{
+  "name": "Бортовой журнал: Т3.Б1.3 Контейнеры и Docker",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "hostRequirements": {
+    "cpus": 2,
+    "memory": "8gb",
+    "storage": "32gb"
+  },
+  "containerEnv": {
+    "PYTHONUTF8": "1",
+    "PIP_EXTRA_INDEX_URL": "https://download.pytorch.org/whl/cpu"
+  },
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "ms-toolsai.jupyter",
+        "ms-azuretools.vscode-docker"
+      ]
+    }
+  },
+  "forwardPorts": [
+    8000
+  ]
+}

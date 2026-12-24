@@ -1,0 +1,36 @@
+# «Бортовой журнал»: сервер PostgreSQL 18.7 в контейнере Docker (вариант Б).
+# С Т3.Б1.3 база запускается только так: контейнерам сервисов нужна база в той же сети Docker.
+# Сервисы пока запускаются вручную командой docker run (Т3.Б1.3) или процессами (run_all.bat);
+# всю систему одной командой поднимет compose.yaml занятия Т3.Б1.5.
+#   docker compose up -d                                       запуск базы
+#   docker compose exec db psql -U zhurnal -d zhurnal          консоль psql внутри контейнера
+#   docker compose down                                        остановка (данные сохраняются)
+#   docker compose down -v                                     остановка и удаление всех данных
+# Пароль роли zhurnal берется из файла .env в этой же папке (POSTGRES_PASSWORD).
+
+services:
+  db:
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: zhurnal
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?задайте POSTGRES_PASSWORD в файле .env}
+      POSTGRES_DB: zhurnal
+    ports:
+      - "127.0.0.1:5432:5432"          # для сервисов, запущенных процессами на этом компьютере
+    volumes:
+      - pgdata:/var/lib/postgresql     # с версии 18 данные лежат здесь, а не в /var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro   # выполняется при первом запуске: база zhurnal_test, роли сервисов
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zhurnal -d zhurnal"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+# Сеть с постоянным именем zhurnal: контейнеры сервисов подключаются к ней параметром docker run --network zhurnal
+# и находят базу по имени db (postgresql://zhurnal:пароль@db:5432/zhurnal), а друг друга – по имени контейнера.
+networks:
+  default:
+    name: zhurnal
+
+volumes:
+  pgdata:
